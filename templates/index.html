@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Blood Report Analyzer</title>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; color: #000000; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: url('/static/bg.jpg') center center / cover fixed no-repeat;
+      color: #000000;
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.15);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    header, .container {
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      background: rgba(255, 255, 255, 0.70);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 24px 40px;
+      border-bottom: 1px solid #cbd5e155;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    header .logo {
+      font-size: 28px;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1e40af;
+    }
+
+    header p {
+      font-size: 13px;
+      color: #475569;
+      margin-top: 2px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+
+    .card h2 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #000000;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    input[type="number"], select {
+      width: 100%;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      color: #1e293b;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="number"]:focus, select:focus {
+      border-color: #3b82f6;
+    }
+
+    .upload-zone {
+      border: 2px dashed #93c5fd;
+      border-radius: 10px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #3b82f6;
+      background: #eff6ff;
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .upload-zone .icon { font-size: 36px; margin-bottom: 10px; }
+    .upload-zone p { color: #475569; font-size: 14px; }
+    .upload-zone .file-name { color: #2563eb; font-size: 13px; margin-top: 8px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 28px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      width: 100%;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .btn:hover { background: #1d4ed8; }
+    .btn:disabled { background: #334155; cursor: not-allowed; }
+
+    .btn-sm {
+      padding: 8px 18px;
+      font-size: 13px;
+      width: auto;
+      margin-top: 0;
+    }
+
+    .btn-green { background: #16a34a; }
+    .btn-green:hover { background: #15803d; }
+
+    #results { display: none; }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 14px;
+    }
+
+    .metric-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .metric-box .val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #60a5fa;
+    }
+
+    .metric-box .lbl {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th {
+      background: #eff6ff;
+      color: #475569;
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    td {
+      padding: 10px 14px;
+      border-top: 1px solid #e2e8f0;
+      color: #1e293b;
+    }
+
+    tr:hover td { background: #f0f9ff; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .badge-normal { background: #14532d; color: #86efac; }
+    .badge-high   { background: #7f1d1d; color: #fca5a5; }
+    .badge-low    { background: #713f12; color: #fde68a; }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .alert-warning { background: #ffffff; border: 1px solid #92400e; color: #ca8a04; }
+    .alert-info    { background: #ffffff; border: 1px solid #1e40af; color: #1e40af; }
+    .alert-success { background: #ffffff; border: 1px solid #166534; color: #166534; }
+    .alert-danger  { background: #ffffff; border: 1px solid #991b1b; color: #991b1b; }
+
+    .health-score-wrap {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .score-circle {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      font-weight: 800;
+      border: 4px solid #3b82f6;
+      flex-shrink: 0;
+    }
+
+    .score-circle .score-label {
+      font-size: 11px;
+      font-weight: 400;
+      color: #94a3b8;
+    }
+
+    .progress-bar-wrap {
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .progress-bar-bg {
+      background: #0f172a;
+      border-radius: 20px;
+      height: 12px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 20px;
+      background: linear-gradient(90deg, #3b82f6, #06b6d4);
+      transition: width 1s ease;
+    }
+
+    .chat-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 16px;
+      max-height: 300px;
+      overflow-y: auto;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-msg.user {
+      background: #dbeafe;
+      color: #1e40af;
+      align-self: flex-end;
+    }
+
+    .chat-msg.bot {
+      background: #f1f5f9;
+      color: #1e293b;
+      align-self: flex-start;
+      border: 1px solid #e2e8f0;
+    }
+
+    .chat-input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      color: #1e293b;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .chat-input-row input:focus { border-color: #3b82f6; }
+
+    #chart { width: 100%; height: 360px; }
+
+    .spinner {
+      display: none;
+      width: 20px;
+      height: 20px;
+      border: 3px solid #334155;
+      border-top-color: #3b82f6;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .extracted-text {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 13px;
+      color: #475569;
+      white-space: pre-wrap;
+      max-height: 160px;
+      overflow-y: auto;
+      font-family: monospace;
+    }
+
+    .metric-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+
+    .metric-box .val {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1e40af;
+    }
+
+    .metric-box .lbl {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 4px;
+    }
+
+    @media (max-width: 600px) {
+      .row { grid-template-columns: 1fr; }
+      header { padding: 16px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🩺</div>
+  <div>
+    <h1>Blood Report Analyzer</h1>
+    <p>Upload your blood report to get AI-powered health insights</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Patient Details -->
+  <div class="card">
+    <h2>👤 Patient Details</h2>
+    <div class="row">
+      <div>
+        <label for="age">Age</label>
+        <input type="number" id="age" min="0" max="120" placeholder="Enter age" />
+      </div>
+      <div>
+        <label for="gender">Gender</label>
+        <select id="gender">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upload -->
+  <div class="card">
+    <h2>📄 Upload Blood Report</h2>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" />
+      <div class="icon">📁</div>
+      <p>Drag & drop or click to upload</p>
+      <p style="font-size:12px; color:#475569; margin-top:4px;">Supports PDF, JPG, PNG</p>
+      <div class="file-name" id="fileName"></div>
+    </div>
+    <button class="btn" id="analyzeBtn" onclick="analyze()" disabled>
+      <span>🔬</span> Analyze Report
+    </button>
+    <div class="spinner" id="spinner"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+
+    <!-- Patient Info -->
+    <div class="card">
+      <h2>👤 Patient Information</h2>
+      <div class="metric-grid" id="patientInfo"></div>
+    </div>
+
+    <!-- Extracted Text -->
+    <div class="card">
+      <h2>📝 Extracted Text Preview</h2>
+      <div class="extracted-text" id="extractedText"></div>
+    </div>
+
+    <!-- Analysis Table -->
+    <div class="card">
+      <h2>🧪 Blood Report Analysis</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>Value</th>
+              <th>Status</th>
+              <th>Accuracy</th>
+            </tr>
+          </thead>
+          <tbody id="analysisTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card">
+      <h2>📊 Blood Parameter Visualization</h2>
+      <div id="chart"></div>
+    </div>
+
+    <!-- Diabetes -->
+    <div class="card">
+      <h2>🩸 Diabetes Evaluation</h2>
+      <div id="diabetesResult"></div>
+    </div>
+
+    <!-- Risks -->
+    <div class="card">
+      <h2>⚠️ Health Risk Analysis</h2>
+      <div id="riskList"></div>
+    </div>
+
+    <!-- Recommendations -->
+    <div class="card">
+      <h2>💡 Health Recommendations</h2>
+      <div id="recommendationList"></div>
+    </div>
+
+    <!-- Health Score -->
+    <div class="card">
+      <h2>❤️ Overall Health Score</h2>
+      <div class="health-score-wrap">
+        <div class="score-circle" id="scoreCircle">
+          <span id="scoreVal">--</span>
+          <span class="score-label">/100</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div id="scoreStatus" style="font-size:16px; font-weight:600; color:#60a5fa;"></div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progressFill" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Doctor -->
+    <div class="card">
+      <h2>🤖 AI Doctor Explanation</h2>
+      <div id="aiExplanation" style="font-size:14px; line-height:1.8; white-space:pre-wrap; color:#334155;"></div>
+    </div>
+
+    <!-- Chatbot -->
+    <div class="card">
+      <h2>💬 Ask AI About Your Report</h2>
+      <div class="chat-box" id="chatBox">
+        <div class="chat-msg bot">Hi! Ask me anything about your blood report.</div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" placeholder="Ask a question..." onkeydown="if(event.key==='Enter') sendChat()" />
+        <button class="btn btn-sm" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+
+    <!-- Download -->
+    <div class="card">
+      <h2>⬇️ Download Results</h2>
+      <button class="btn btn-green btn-sm" onclick="downloadCSV()">Download CSV</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  let analysisData = null;
+
+  const fileInput = document.getElementById('fileInput');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const fileName = document.getElementById('fileName');
+  const uploadZone = document.getElementById('uploadZone');
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length > 0) {
+      fileName.textContent = fileInput.files[0].name;
+      analyzeBtn.disabled = false;
+    }
+  });
+
+  uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+  uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('dragover');
+    fileInput.files = e.dataTransfer.files;
+    if (fileInput.files.length > 0) {
+      fileName.textContent = fileInput.files[0].name;
+      analyzeBtn.disabled = false;
+    }
+  });
+
+  async function analyze() {
+    const age = document.getElementById('age').value;
+    const gender = document.getElementById('gender').value;
+    const file = fileInput.files[0];
+
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('age', age);
+    formData.append('gender', gender);
+
+    analyzeBtn.disabled = true;
+    document.getElementById('spinner').style.display = 'block';
+    document.getElementById('results').style.display = 'none';
+
+    try {
+      const res = await fetch('/analyze', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (data.error) {
+        alert('Error: ' + data.error);
+        return;
+      }
+
+      analysisData = data;
+      renderResults(data);
+    } catch (err) {
+      alert('Request failed: ' + err.message);
+    } finally {
+      analyzeBtn.disabled = false;
+      document.getElementById('spinner').style.display = 'none';
+    }
+  }
+
+  function renderResults(data) {
+    document.getElementById('results').style.display = 'block';
+
+    // Patient info
+    document.getElementById('patientInfo').innerHTML = `
+      <div class="metric-box"><div class="val">${data.age || '--'}</div><div class="lbl">Age</div></div>
+      <div class="metric-box"><div class="val">${data.gender || '--'}</div><div class="lbl">Gender</div></div>
+    `;
+
+    // Extracted text
+    document.getElementById('extractedText').textContent = data.extracted_text || '';
+
+    // Table
+    const tbody = document.getElementById('analysisTable');
+    tbody.innerHTML = '';
+    data.parameters.forEach(row => {
+      const badgeClass = row.prediction === 'Normal' ? 'badge-normal' : row.prediction === 'High' ? 'badge-high' : 'badge-low';
+      tbody.innerHTML += `
+        <tr>
+          <td>${row.parameter}</td>
+          <td>${row.value}</td>
+          <td><span class="badge ${badgeClass}">${row.prediction}</span></td>
+          <td>${row.accuracy}</td>
+        </tr>`;
+    });
+
+    // Chart
+    const params = data.parameters.map(r => r.parameter);
+    const values = data.parameters.map(r => r.value);
+    const colors = data.parameters.map(r =>
+      r.prediction === 'Normal' ? '#22c55e' : r.prediction === 'High' ? '#ef4444' : '#f59e0b'
+    );
+
+    Plotly.newPlot('chart', [{
+      type: 'bar',
+      x: params,
+      y: values,
+      marker: { color: colors },
+      text: data.parameters.map(r => r.prediction),
+      textposition: 'outside'
+    }], {
+      paper_bgcolor: 'rgba(255,255,255,0)',
+      plot_bgcolor: '#f8fafc',
+      font: { color: '#1e293b', size: 12 },
+      margin: { t: 20, b: 60, l: 50, r: 20 },
+      xaxis: { gridcolor: '#e2e8f0' },
+      yaxis: { gridcolor: '#e2e8f0' }
+    }, { responsive: true, displayModeBar: false });
+
+    // Diabetes
+    const diabetesEl = document.getElementById('diabetesResult');
+    const isDiabetes = data.diabetes.includes('Likely');
+    diabetesEl.innerHTML = `<div class="alert ${isDiabetes ? 'alert-danger' : 'alert-success'}">
+      <span>${isDiabetes ? '⚠️' : '✅'}</span> ${data.diabetes}
+    </div>`;
+
+    // Risks
+    const riskEl = document.getElementById('riskList');
+    riskEl.innerHTML = data.risks.map(r =>
+      `<div class="alert alert-warning"><span>⚠️</span> ${r}</div>`
+    ).join('');
+
+    // Recommendations
+    const recEl = document.getElementById('recommendationList');
+    recEl.innerHTML = data.recommendations.map(r =>
+      `<div class="alert alert-info"><span>💡</span> ${r}</div>`
+    ).join('');
+
+    // Health score
+    const score = data.health_score;
+    document.getElementById('scoreVal').textContent = score;
+    document.getElementById('scoreStatus').textContent = data.health_status;
+    setTimeout(() => {
+      document.getElementById('progressFill').style.width = score + '%';
+    }, 100);
+
+    const scoreCircle = document.getElementById('scoreCircle');
+    scoreCircle.style.borderColor = score >= 90 ? '#22c55e' : score >= 70 ? '#3b82f6' : score >= 50 ? '#f59e0b' : '#ef4444';
+
+    // AI explanation
+    document.getElementById('aiExplanation').textContent = data.ai_explanation;
+
+    window.scrollTo({ top: document.getElementById('results').offsetTop - 20, behavior: 'smooth' });
+  }
+
+  async function sendChat() {
+    const input = document.getElementById('chatInput');
+    const question = input.value.trim();
+    if (!question) return;
+
+    const chatBox = document.getElementById('chatBox');
+    chatBox.innerHTML += `<div class="chat-msg user">${question}</div>`;
+    input.value = '';
+    chatBox.scrollTop = chatBox.scrollHeight;
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json();
+      chatBox.innerHTML += `<div class="chat-msg bot">${data.response}</div>`;
+    } catch {
+      chatBox.innerHTML += `<div class="chat-msg bot">Sorry, something went wrong.</div>`;
+    }
+
+    chatBox.scrollTop = chatBox.scrollHeight;
+  }
+
+  function downloadCSV() {
+    if (!analysisData) return;
+    const rows = [['Parameter', 'Value', 'Prediction', 'Accuracy']];
+    analysisData.parameters.forEach(r => rows.push([r.parameter, r.value, r.prediction, r.accuracy]));
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'blood_report_analysis.csv';
+    a.click();
+  }
+</script>
+
+</body>
+</html>
